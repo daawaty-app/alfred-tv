@@ -11,7 +11,7 @@
 ## التركيب
 
 1. نزّل الـAPK على التلفزيون. أسهل طريقة: تطبيق **Downloader** على التلفزيون →
-   `https://github.com/daawaty-app/alfred-tv/raw/main/alfred.apk`
+   `https://github.com/daawaty-app/alfred-tv/releases/download/v3.0-kiosk/alfred.apk`
 2. لو نسخة قديمة متثبتة (2.0 أو أقدم): امسحها الأول (التوقيع اتغير، مش هتتثبت فوقها)
    Settings → Apps → Alfred → Uninstall
 3. افتح **Alfred** من قايمة التطبيقات.
