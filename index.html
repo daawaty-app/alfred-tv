@@ -68,6 +68,10 @@ body.glitch #center{animation:gl .18s steps(2) 4}
 body.playing #bootlog,body.playing #label,body.playing #watch,body.playing #camhud,body.playing #standby{opacity:0!important;pointer-events:none}
 body.watching #center{opacity:0!important;pointer-events:none}
 #center{transition:opacity .5s}
+#web{position:fixed;inset:0;width:100%;height:100%;z-index:8;border:0;display:none;background:#000}
+#web.on{display:block}
+#webclose{position:fixed;top:2.2vmin;left:2.2vmin;z-index:9;display:none;padding:1.6vmin 2.6vmin;border-radius:1.2vmin;background:rgba(20,22,26,.9);color:#9fb4cf;font-family:'Courier New',monospace;font-size:1.6vmin;letter-spacing:.15em;border:1px solid #2a2f36}
+#webclose.on{display:block}
 </style></head>
 <body class="standby">
 <div id="label" class="tag">ALFRED // SYSTEM OVERRIDE</div>
@@ -82,6 +86,8 @@ body.watching #center{opacity:0!important;pointer-events:none}
 <img id="photo" alt="">
 <video id="media" playsinline></video>
 <iframe id="yt" allow="autoplay; encrypted-media" frameborder="0"></iframe>
+<iframe id="web" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer"></iframe>
+<div id="webclose">✕ CLOSE</div>
 <div id="bootlog"></div>
 <div id="standby"></div>
 <div id="rededge"></div><div id="scan"></div><div id="vig"></div><div id="flash"></div>
@@ -90,7 +96,8 @@ body.watching #center{opacity:0!important;pointer-events:none}
 <script>
 (function(){
 'use strict';
-var TOPIC='alfred-tv/f7q2k9/cmd', RT='alfred-tv/f7q2k9/rtc';
+var TV=(location.hash.match(/tv=([A-Za-z0-9_-]{2,24})/)||[])[1]||(function(){try{return localStorage.getItem('alfred_tv_id')||'f7q2k9';}catch(e){return 'f7q2k9';}})();
+var TOPIC='alfred-tv/'+TV+'/cmd', RT='alfred-tv/'+TV+'/rtc', ST='alfred-tv/'+TV+'/status';
 var BROKERS=[{host:'broker.emqx.io',port:8084,path:'/mqtt'},{host:'broker.hivemq.com',port:8884,path:'/mqtt'}];
 var clients=[],timers=[],lastRaw='',lastAt=0,pc=null,curCam=null;
 var $=function(id){return document.getElementById(id);};
@@ -240,6 +247,12 @@ function showMedia(url){
   m.onerror=function(){say(null,'الرابط ده مش شغال.',{speak:false});document.body.className=document.body.className.replace(/\s*(playing|watching)/g,'');};
   m.src=url;m.className='on';try{m.play();}catch(e){}
 }
+function showWeb(url){var w=$('web');if(!/^https?:\/\//i.test(url||'')){say(null,'الرابط ده مش مظبوط.',{speak:false});return;}
+  try{$('media').pause();}catch(e){}$('media').className='';$('yt').className='';try{$('yt').src='about:blank';}catch(e){}$('photo').className='';
+  w.src=url;w.className='on';$('webclose').className='on';
+  document.body.className=document.body.className.replace(/\s*(playing|watching)/g,'')+' playing watching';}
+function closeWeb(){$('web').className='';try{$('web').src='about:blank';}catch(e){}$('webclose').className='';
+  document.body.className=document.body.className.replace(/\s*(playing|watching)/g,'');}
 function stopMedia(){try{$('media').pause();}catch(e){}$('media').className='';$('yt').className='';try{$('yt').src='about:blank';}catch(e){}$('photo').className='';document.body.className=document.body.className.replace(/\s*(playing|watching)/g,'');}
 var lastSeen=0,lastGreet=0;
 function presence(){
@@ -263,9 +276,15 @@ function handle(raw){
   else if(a==='stopmedia'){stopMedia();}
   else if(a==='news'){stopMedia();readNews(m.n||3);}
   else if(a==='script'){stopMedia();runScript(m.name||'boot');}
-  else if(a==='hide'||a==='standby'){clearTimers();stopSpeak();closeCam();droneOff();clearMsg();stopMedia();document.body.className='standby';}
+  else if(a==='hide'||a==='standby'){clearTimers();stopSpeak();closeCam();droneOff();clearMsg();stopMedia();closeWeb();document.body.className='standby';}
+  else if(a==='web'){if(m.url)showWeb(m.url);}
+  else if(a==='webclose'){closeWeb();}
+  else if(a==='open'){if(m.url){stopMedia();if(/(?:youtube\.com|youtu\.be)/i.test(m.url))showMedia(m.url);else showWeb(m.url);}}
   else if(a==='camoff'){closeCam();}
-  else if(a==='volume'){try{var b=B();if(b&&b.volume)b.volume(m.level);}catch(e){}}
+  else if(a==='volume'){try{var b=B();if(b&&b.volume)b.volume(m.level);}catch(e){}var mv=$('media');if(mv)try{mv.volume=Math.max(0,Math.min(1,(m.level||50)/100));}catch(e){}}
+  else if(a==='voldelta'){var mv2=$('media');try{mv2.volume=Math.max(0,Math.min(1,mv2.volume+(m.d||0.1)));}catch(e){}}
+  else if(a==='pause'){try{$('media').pause();}catch(e){}}
+  else if(a==='play'){try{$('media').play();}catch(e){}}
 }
 
 function publish(t,payload){var n=0;for(var i=0;i<clients.length;i++){try{var mm=new Paho.Message(payload);mm.destinationName=t;mm.qos=0;clients[i].send(mm);n++;}catch(e){}}return n;}
@@ -275,13 +294,16 @@ function connectOne(b){
   c.onMessageArrived=function(m){var p=m.payloadString;
     if(m.destinationName===RT){var j;try{j=JSON.parse(p);}catch(e){return;}onRtc(j);return;}
     handle(p);};
-  c.connect({useSSL:true,timeout:12,keepAliveInterval:40,onSuccess:function(){try{c.subscribe(TOPIC,{qos:0});c.subscribe(RT,{qos:0});}catch(e){}},onFailure:function(){setTimeout(function(){connectOne(b);},3000);}});
+  c.connect({useSSL:true,timeout:12,keepAliveInterval:40,onSuccess:function(){try{c.subscribe(TOPIC,{qos:0});c.subscribe(RT,{qos:0});hb();}catch(e){}},onFailure:function(){setTimeout(function(){connectOne(b);},3000);}});
   clients.push(c);
 }
+function hb(){try{publish(ST,JSON.stringify({online:true,id:TV,v:'4.1',t:Date.now()}));}catch(e){}}
+setInterval(hb,15000);
 function startMqtt(){if(typeof Paho==='undefined'){setTimeout(startMqtt,1500);return;}for(var i=0;i<BROKERS.length;i++)connectOne(BROKERS[i]);}
 
 function keepAwake(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});}catch(e){}}
 keepAwake();document.addEventListener('visibilitychange',function(){if(!document.hidden){keepAwake();}});
+try{$('webclose').addEventListener('click',function(e){e.stopPropagation();closeWeb();});}catch(e){}
 document.addEventListener('click',function(){ac();try{var d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(function(){});}catch(e){}});
 window.__show=function(name,message){say(name||'مهند',message||'',{speak:true});};
 window.__hide=function(){clearTimers();clearMsg();document.body.className='standby';};
