@@ -253,16 +253,16 @@ function handle(raw){
   var m;try{m=JSON.parse(raw);}catch(e){return;}
   if(!m||typeof m!=='object')return;
   var a=m.action;
-  if(a==='show'){say(m.name||'مهند',m.message||'',{speak:m.speak,speed:m.speed});}
-  else if(a==='type'){setLiveText(String(m.text||''));}
-  else if(a==='speak'){if(m.text){say(m.name===undefined?'مهند':m.name,m.text,{speak:true});}}
-  else if(a==='say'){say(m.name||null,m.text||'',{speak:true});}
+  if(a==='show'){stopMedia();say(m.name||'مهند',m.message||'',{speak:m.speak,speed:m.speed});}
+  else if(a==='type'){stopMedia();setLiveText(String(m.text||''));}
+  else if(a==='speak'){if(m.text){stopMedia();say(m.name===undefined?'مهند':m.name,m.text,{speak:true});}}
+  else if(a==='say'){stopMedia();say(m.name||null,m.text||'',{speak:true});}
   else if(a==='eye'){eyeFollow((m.x||0)*2-1,(m.y||0)*2-1);presence();}
   else if(a==='photo'){if(m.data){showPhoto(m.data);say(null,'بص كده.',{speak:true,speed:60});}}
   else if(a==='media'){if(m.url)showMedia(m.url);}
   else if(a==='stopmedia'){stopMedia();}
-  else if(a==='news'){readNews(m.n||3);}
-  else if(a==='script'){runScript(m.name||'boot');}
+  else if(a==='news'){stopMedia();readNews(m.n||3);}
+  else if(a==='script'){stopMedia();runScript(m.name||'boot');}
   else if(a==='hide'||a==='standby'){clearTimers();stopSpeak();closeCam();droneOff();clearMsg();stopMedia();document.body.className='standby';}
   else if(a==='camoff'){closeCam();}
   else if(a==='volume'){try{var b=B();if(b&&b.volume)b.volume(m.level);}catch(e){}}
