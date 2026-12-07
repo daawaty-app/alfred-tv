@@ -1,1 +1,124 @@
-<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>تحكم ألفريد</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet"><style>* { margin:0; padding:0; box-sizing:border-box; } body { min-height:100vh; background:#060607; color:#e8f2ff; font-family:'Cairo','Segoe UI',Tahoma,sans-serif; padding:24px 18px 48px; } .wrap { max-width:520px; margin:0 auto; } .brand { direction:ltr; text-align:left; font-family:'Courier New',Courier,monospace; color:#ff3b30; font-size:13px; font-weight:bold; letter-spacing:.35em; text-transform:uppercase; text-shadow:0 0 10px rgba(255,40,30,.5); margin-bottom:6px; } h1 { font-size:26px; font-weight:800; margin-bottom:4px; } .sub { color:#8fa9c9; font-size:14px; margin-bottom:22px; } .status { display:flex; align-items:center; gap:8px; font-size:13px; color:#8fa9c9; margin-bottom:20px; } .dot { width:9px; height:9px; border-radius:50%; background:#555; flex:none; } .dot.on { background:#2ecc71; box-shadow:0 0 8px rgba(46,204,113,.7); } .dot.off { background:#ff3b30; box-shadow:0 0 8px rgba(255,59,48,.7); } label { display:block; font-size:14px; font-weight:600; color:#bcd4ef; margin:18px 0 8px; } input[type=text], textarea { width:100%; background:#0e1013; color:#e8f2ff; border:1px solid #2a2f36; border-radius:12px; padding:13px 14px; font-size:17px; font-family:inherit; outline:none; resize:vertical; } input[type=text]:focus, textarea:focus { border-color:#ff3b30; box-shadow:0 0 0 3px rgba(255,59,48,.15); } textarea { min-height:120px; line-height:1.9; } .btn { display:block; width:100%; border:0; border-radius:14px; font-family:inherit; font-weight:800; cursor:pointer; margin-top:14px; padding:15px; font-size:18px; } .btn:active { transform:scale(.985); } .btn-fire { background:linear-gradient(180deg,#ff4536,#c1120b); color:#fff; box-shadow:0 6px 24px rgba(255,40,25,.35); } .btn-hide { background:#14161a; color:#9fb4cf; border:1px solid #2a2f36; font-size:15px; padding:13px; } .sent { color:#2ecc71; font-size:13px; margin-top:10px; min-height:18px; text-align:center; } .tvlink { margin-top:30px; padding:16px; border:1px dashed #2a2f36; border-radius:14px; } .tvlink .t { font-size:13px; color:#8fa9c9; margin-bottom:8px; } .tvlink .u { direction:ltr; text-align:left; font-family:'Courier New',monospace; font-size:14px; color:#dff0ff; word-break:break-all; background:#0e1013; border-radius:8px; padding:10px 12px; }</style></head><body><div class="wrap"><div class="brand">ALFRED // TV CONTROL</div><h1>تحكم ألفريد</h1><div class="sub">اكتب هنا، وألفريد يظهر ويتكلم على التلفزيون.</div><div class="status"><span id="dot" class="dot"></span><span id="statusText"></span></div><label for="name">الاسم (بعد «أهلاً يا»)</label><input type="text" id="name" value="مهند" autocomplete="off"><label for="message">الرسالة (كل سطر بيظهر لوحده)</label><textarea id="message">أنا ألفريد.&#10;النظام تحت سيطرتي الكاملة الآن.&#10;أنا أراقب كل شيء.</textarea><button class="btn btn-fire" id="fire" type="button">تشغيل على التلفزيون</button><button class="btn btn-hide" id="hide" type="button">إخفاء الشاشة</button><div class="sent" id="sent"></div><div class="tvlink"><div class="t">صفحة التلفزيون — افتح اللينك ده في متصفح التلفزيون وسيبه شغال:</div><div class="u">https://daawaty-app.github.io/alfred-tv/</div></div><div class="tvlink"><div class="t">قفل الشاشة — الكود بيتكتب هنا بس، مش على التلفزيون</div><button class="btn btn-hide" id="unlock" type="button">افتح التلفزيون ١٠ دقايق</button><button class="btn btn-hide" id="lock" type="button">اقفل ألفريد تاني</button></div></div><script src="https://cdn.jsdelivr.net/npm/paho-mqtt@1.1.0/paho-mqtt-min.js"></script><script>if(typeof Paho==="undefined"){document.write('<script src="https://unpkg.com/paho-mqtt@1.1.0/paho-mqtt-min.js"><\/script>');}</script><script>(function(){var TOPIC='alfred-tv/f7q2k9/cmd'; var BROKERS=[{host:'broker.emqx.io',port:8084,path:'/mqtt'},{host:'broker.hivemq.com',port:8884,path:'/mqtt'}];var live=[]; var dot=document.getElementById('dot'); var statusText=document.getElementById('statusText'); var sent=document.getElementById('sent'); function setStatus(s){if(s==='on'){dot.className='dot on';statusText.textContent='\u0645\u062A\u0635\u0644 \u2014 \u0627\u0644\u062A\u0644\u0641\u0632\u064A\u0648\u0646 \u0633\u0627\u0645\u0639\u0643';}else if(s==='off'){dot.className='dot off';statusText.textContent='\u0645\u0641\u064A\u0634 \u0627\u062A\u0635\u0627\u0644\u060C \u0628\u0646\u062D\u0627\u0648\u0644 \u062A\u0627\u0646\u064A\u2026';}else{dot.className='dot';statusText.textContent='\u062C\u0627\u0631\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644\u2026';}} function refresh(){setStatus(live.length>0?'on':'off');} function connectOne(b){var c;try{c=new Paho.Client(b.host,b.port,b.path,'alfred-ctl-'+Math.random().toString(16).substr(2,8));}catch(e){setTimeout(function(){connectOne(b);},3000);return;}c.onConnectionLost=function(){var i=live.indexOf(c);if(i>=0){live.splice(i,1);}refresh();setTimeout(function(){connectOne(b);},3000);};c.connect({useSSL:true,timeout:12,keepAliveInterval:40,onSuccess:function(){live.push(c);refresh();},onFailure:function(){setTimeout(function(){connectOne(b);},3000);}});} function publish(obj,note){if(live.length===0){sent.textContent='\u0644\u0633\u0647 \u0645\u0641\u064A\u0634 \u0627\u062A\u0635\u0627\u0644\u060C \u0627\u0633\u062A\u0646\u0649 \u062B\u0627\u0646\u064A\u0629 \u0648\u0627\u0628\u0639\u062A \u062A\u0627\u0646\u064A';return;}var payload=JSON.stringify(obj);var n=0,i,m;for(i=0;i<live.length;i++){try{m=new Paho.Message(payload);m.destinationName=TOPIC;m.qos=1;live[i].send(m);n++;}catch(e){}}sent.textContent=n>0?note:'\u062D\u0635\u0644 \u062E\u0637\u0623 \u0641\u064A \u0627\u0644\u0625\u0631\u0633\u0627\u0644\u060C \u062C\u0631\u0628 \u062A\u0627\u0646\u064A';if(n>0){setTimeout(function(){sent.textContent='';},4000);}} document.getElementById('fire').addEventListener('click',function(){var name=document.getElementById('name').value.replace(/^\s+|\s+$/g,'')||'\u0645\u0647\u0646\u062F';var message=document.getElementById('message').value;publish({action:'show',name:name,message:message},'\u0627\u062A\u0628\u0639\u062A \u2014 \u0628\u0635 \u0639\u0644\u0649 \u0627\u0644\u062A\u0644\u0641\u0632\u064A\u0648\u0646');}); document.getElementById('hide').addEventListener('click',function(){publish({action:'hide'},'\u0627\u0644\u0634\u0627\u0634\u0629 \u0627\u062A\u0642\u0641\u0644\u062A');});document.getElementById('unlock').addEventListener('click',function(){publish({action:'unlock',code:'310107',minutes:10},'\u0627\u062a\u0641\u062a\u062d \u2014 \u0627\u0644\u062a\u0644\u0641\u0632\u064a\u0648\u0646 \u0645\u0639\u0627\u0643 10 \u062f\u0642\u0627\u064a\u0642');});document.getElementById('lock').addEventListener('click',function(){publish({action:'lock'},'\u0623\u0644\u0641\u0631\u064a\u062f \u0631\u062c\u0639 \u0644\u0644\u0634\u0627\u0634\u0629');}); setStatus('ing'); for(var bi=0;bi<BROKERS.length;bi++){connectOne(BROKERS[bi]);}})();</script></body></html>
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>تحكم ألفريد</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet"><style>*{margin:0;padding:0;box-sizing:border-box}body{min-height:100vh;background:#060607;color:#e8f2ff;font-family:'Cairo','Segoe UI',Tahoma,sans-serif;padding:24px 18px 48px}.wrap{max-width:520px;margin:0 auto}.brand{direction:ltr;text-align:left;font-family:'Courier New',Courier,monospace;color:#ff3b30;font-size:13px;font-weight:bold;letter-spacing:.35em;text-transform:uppercase;text-shadow:0 0 10px rgba(255,40,30,.5);margin-bottom:6px}h1{font-size:26px;font-weight:800;margin-bottom:4px}.sub{color:#8fa9c9;font-size:14px;margin-bottom:18px}.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#8fa9c9;margin-bottom:18px}.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}.dot.on{background:#2ecc71;box-shadow:0 0 8px rgba(46,204,113,.7)}.dot.off{background:#ff3b30;box-shadow:0 0 8px rgba(255,59,48,.7)}label{display:block;font-size:14px;font-weight:600;color:#bcd4ef;margin:16px 0 8px}input[type=text],textarea{width:100%;background:#0e1013;color:#e8f2ff;border:1px solid #2a2f36;border-radius:12px;padding:13px 14px;font-size:17px;font-family:inherit;outline:none;resize:vertical}input[type=text]:focus,textarea:focus{border-color:#ff3b30;box-shadow:0 0 0 3px rgba(255,59,48,.15)}textarea{min-height:110px;line-height:1.9}.btn{display:block;width:100%;border:0;border-radius:14px;font-family:inherit;font-weight:800;cursor:pointer;margin-top:12px;padding:15px;font-size:17px}.btn:active{transform:scale(.985)}.btn-fire{background:linear-gradient(180deg,#ff4536,#c1120b);color:#fff;box-shadow:0 6px 24px rgba(255,40,25,.35)}.btn-hide{background:#14161a;color:#9fb4cf;border:1px solid #2a2f36;font-size:15px;padding:13px}.btn-live{background:linear-gradient(180deg,#1d3a5c,#122337);color:#cfe6ff;border:1px solid #2a4a6b}.btn-on{background:linear-gradient(180deg,#0f6b3a,#0a4a28);color:#d9ffe9;border:1px solid #16794a}.row{display:flex;gap:8px}.row .btn{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sent{color:#2ecc71;font-size:13px;margin-top:10px;min-height:18px;text-align:center}.tvlink{margin-top:26px;padding:16px;border:1px dashed #2a2f36;border-radius:14px}.tvlink .t{font-size:13px;color:#8fa9c9;margin-bottom:8px}.tvlink .u{direction:ltr;text-align:left;font-family:'Courier New',monospace;font-size:14px;color:#dff0ff;word-break:break-all;background:#0e1013;border-radius:8px;padding:10px 12px}.hint{font-size:12px;color:#6f8bab;margin-top:8px;line-height:1.7}#prev{width:100%;border-radius:12px;margin-top:10px;background:#000;display:none}</style></head><body><div class="wrap"><div class="brand">ALFRED // TV CONTROL</div><h1>تحكم ألفريد</h1><div class="sub">اكتب، اتكلم، أو شغّل الكاميرا — والتلفزيون بيتحرك في نفس اللحظة.</div><div class="status"><span id="dot" class="dot"></span><span id="statusText"></span></div>
+
+<label for="live">اكتب هنا — كل حرف بيظهر على التلفزيون في نفس اللحظة</label>
+<input type="text" id="live" placeholder="اكتب أي حاجة..." autocomplete="off">
+
+<div class="row">
+<button class="btn btn-live" id="mic" type="button">🎙 اتكلم وألفريد يرد</button>
+<button class="btn btn-live" id="cam" type="button">👁 الكاميرا على التلفزيون</button>
+</div>
+<video id="prev" playsinline muted autoplay></video>
+<div class="hint">الكاميرا بتتبعت من موبايلك للتلفزيون مباشرة (WebRTC)، والعين الحمراء بتتبع الحركة اللي قدامك. أول مرة المتصفح هيطلب إذن الكاميرا والمايك.</div>
+
+<label>عروض جاهزة</label>
+<div class="grid">
+<button class="btn btn-hide" data-script="boot" type="button">تشغيل النظام</button>
+<button class="btn btn-hide" data-script="alert" type="button">إنذار</button>
+<button class="btn btn-hide" data-script="scan" type="button">مسح الغرفة</button>
+<button class="btn btn-hide" data-script="god" type="button">ألفريد يتكلم</button>
+</div>
+
+<label>ابعت صورة أو فيديو للتلفزيون</label>
+<input type="file" id="file" accept="image/*,video/*" style="width:100%;background:#0e1013;color:#bcd4ef;border:1px solid #2a2f36;border-radius:12px;padding:11px;font-size:14px">
+<label for="medialink">شغّل لينك (يوتيوب / MP4 / MP3)</label>
+<input type="text" id="medialink" placeholder="https://..." autocomplete="off">
+<div class="row">
+<button class="btn btn-live" id="playlink" type="button">▶ شغّل</button>
+<button class="btn btn-live" id="stopmedia" type="button">⏹ وقف</button>
+</div>
+<button class="btn btn-live" id="news" type="button">📰 اقرأ آخر عناوين لماح</button>
+
+<label for="name">الاسم (بعد «أهلاً يا»)</label><input type="text" id="name" value="مهند" autocomplete="off">
+<label for="message">الرسالة (كل سطر بيظهر لوحده)</label><textarea id="message">أنا ألفريد.
+النظام تحت سيطرتي الكاملة الآن.
+أنا أراقب كل شيء.</textarea>
+<button class="btn btn-fire" id="fire" type="button">تشغيل على التلفزيون</button>
+<button class="btn btn-hide" id="hide" type="button">إخفاء الشاشة</button>
+<div class="sent" id="sent"></div>
+
+<div class="tvlink"><div class="t">قفل الشاشة — الكود بيتكتب هنا بس، مش على التلفزيون</div>
+<button class="btn btn-hide" id="unlock" type="button">افتح التلفزيون ١٠ دقايق</button>
+<button class="btn btn-hide" id="lock" type="button">اقفل ألفريد تاني</button></div>
+
+<div class="tvlink"><div class="t">صفحة التلفزيون — لازم تكون شغالة على التلفزيون:</div><div class="u">https://daawaty-app.github.io/alfred-tv/</div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/paho-mqtt@1.1.0/paho-mqtt-min.js"></script><script>if(typeof Paho==='undefined'){document.write('<script src="https://unpkg.com/paho-mqtt@1.1.0/paho-mqtt-min.js"><\/script>');}</script>
+<script>(function(){var TOPIC='alfred-tv/f7q2k9/cmd',RT='alfred-tv/f7q2k9/rtc';var BROKERS=[{host:'broker.emqx.io',port:8084,path:'/mqtt'},{host:'broker.hivemq.com',port:8884,path:'/mqtt'}];var live=[],dot=document.getElementById('dot'),statusText=document.getElementById('statusText'),sent=document.getElementById('sent');
+function setStatus(s){if(s==='on'){dot.className='dot on';statusText.textContent='متصل — التلفزيون سامعك';}else if(s==='off'){dot.className='dot off';statusText.textContent='مفيش اتصال، بنحاول تاني…';}else{dot.className='dot';statusText.textContent='جاري الاتصال…';}}
+function refresh(){setStatus(live.length>0?'on':'off');}
+function connectOne(b){var c;try{c=new Paho.Client(b.host,b.port,b.path,'alfred-ctl-'+Math.random().toString(16).substr(2,8));}catch(e){setTimeout(function(){connectOne(b);},3000);return;}
+c.onConnectionLost=function(){var i=live.indexOf(c);if(i>=0)live.splice(i,1);refresh();setTimeout(function(){connectOne(b);},3000);};
+c.onMessageArrived=function(m){if(m.destinationName===RT){onRtc(m.payloadString);}};
+c.connect({useSSL:true,timeout:12,keepAliveInterval:40,onSuccess:function(){live.push(c);refresh();try{c.subscribe(RT,{qos:0});}catch(e){}},onFailure:function(){setTimeout(function(){connectOne(b);},3000);}});}
+function pub(t,obj,note){if(live.length===0){sent.textContent='لسه مفيش اتصال، استنى ثانية وابعت تاني';return false;}var payload=typeof obj==='string'?obj:JSON.stringify(obj);var n=0,i,m;for(i=0;i<live.length;i++){try{m=new Paho.Message(payload);m.destinationName=t;m.qos=0;live[i].send(m);n++;}catch(e){}}if(note){sent.textContent=n>0?note:'حصل خطأ في الإرسال، جرب تاني';if(n>0)setTimeout(function(){sent.textContent='';},3000);}return n>0;}
+function send(o,note){return pub(TOPIC,o,note);}
+
+/* ---- live typing ---- */
+var liveEl=document.getElementById('live'),tq=null,lastSent='';
+liveEl.addEventListener('input',function(){var v=liveEl.value;if(tq)clearTimeout(tq);tq=setTimeout(function(){if(v===lastSent)return;lastSent=v;send({action:'type',text:v});},70);});
+liveEl.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var v=liveEl.value.trim();if(v){send({action:'speak',text:v},'اتبعت');}liveEl.value='';lastSent='';}});
+
+/* ---- speech ---- */
+var rec=null,micOn=false,micBtn=document.getElementById('mic');
+micBtn.addEventListener('click',function(){var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){sent.textContent='المتصفح ده مش بيدعم التعرف على الصوت، استخدم Chrome';return;}
+if(micOn){try{rec.stop();}catch(e){}micOn=false;micBtn.classList.remove('btn-on');micBtn.textContent='🎙 اتكلم وألفريد يرد';return;}
+try{rec=new SR();rec.lang='ar-EG';rec.continuous=true;rec.interimResults=false;
+rec.onresult=function(e){for(var i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){var t=e.results[i][0].transcript.trim();if(t)send({action:'speak',text:t},'ألفريد سمعك: '+t);}}};
+rec.onend=function(){if(micOn){try{rec.start();}catch(e){}}};
+rec.onerror=function(){};
+rec.start();micOn=true;micBtn.classList.add('btn-on');micBtn.textContent='⏹ وقف الاستماع';sent.textContent='ألفريد بيسمعك…';}catch(e){sent.textContent='مش عارف أشغّل المايك';}});
+
+/* ---- camera + webrtc + motion ---- */
+var camBtn=document.getElementById('cam'),prev=document.getElementById('prev'),pc=null,stream=null,canvas=null,ctx=null,prevData=null,motionTimer=null,lastAlert=0;
+function stopCam(){try{if(pc)pc.close();}catch(e){}pc=null;try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;if(motionTimer){clearInterval(motionTimer);motionTimer=null;}prev.style.display='none';camBtn.classList.remove('btn-on');camBtn.textContent='👁 الكاميرا على التلفزيون';send({action:'camoff'});}
+function onRtc(raw){var m;try{m=JSON.parse(raw);}catch(e){return;}if(m.type==='answer'&&pc){try{pc.setRemoteDescription(new RTCSessionDescription({type:'answer',sdp:m.sdp}));}catch(e){}}else if(m.type==='candidate'&&pc){try{pc.addIceCandidate(m.candidate).catch(function(){});}catch(e){}}}
+camBtn.addEventListener('click',function(){if(stream){stopCam();return;}
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){sent.textContent='الكاميرا مش متاحة في المتصفح ده';return;}
+navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){
+  stream=s;prev.srcObject=s;prev.style.display='block';try{prev.play();}catch(e){}
+  try{pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});}catch(e){sent.textContent='WebRTC مش متاح';return;}
+  s.getTracks().forEach(function(t){pc.addTrack(t,s);});
+  pc.onicecandidate=function(e){if(e.candidate){var c=e.candidate.toJSON?e.candidate.toJSON():e.candidate;pub(RT,JSON.stringify({type:'candidate',candidate:c}));}};
+  pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){pub(RT,JSON.stringify({type:'offer',sdp:pc.localDescription.sdp}),'الكاميرا اتبعتت للتلفزيون');}).catch(function(){sent.textContent='فشل إرسال الكاميرا';});
+  camBtn.classList.add('btn-on');camBtn.textContent='⏹ وقف الكاميرا';
+  canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;ctx=canvas.getContext('2d',{willReadFrequently:true});prevData=null;
+  motionTimer=setInterval(function(){
+    try{ctx.drawImage(prev,0,0,64,48);var d=ctx.getImageData(0,0,64,48).data;
+      if(!prevData){prevData=new Uint8ClampedArray(d);return;}
+      var sx=0,sy=0,cnt=0;
+      for(var i=0;i<d.length;i+=4){var diff=Math.abs(d[i]-prevData[i])+Math.abs(d[i+1]-prevData[i+1])+Math.abs(d[i+2]-prevData[i+2]);
+        if(diff>70){var p=i/4;var x=p%64,y=(p/64)|0;sx+=x;sy+=y;cnt++;}}
+      prevData=new Uint8ClampedArray(d);
+      if(cnt>12){var cx=sx/cnt/64,cy=sy/cnt/48;send({action:'eye',x:Math.round(cx*100)/100,y:Math.round(cy*100)/100});
+        if(cnt>140){var now=Date.now();if(now-lastAlert>25000){lastAlert=now;send({action:'script',name:'alert'});}}}
+    }catch(e){}
+  },120);
+}).catch(function(e){sent.textContent='مفيش إذن كاميرا';});});
+
+/* ---- file / media / news ---- */
+var fileEl=document.getElementById('file');
+fileEl.addEventListener('change',function(){var f=fileEl.files&&fileEl.files[0];if(!f)return;
+if(f.type.indexOf('image/')===0){
+  var img=new Image(),fr=new FileReader();
+  fr.onload=function(){img.onload=function(){var w=img.width,h=img.height,mx=1280;
+    if(w>mx||h>mx){var s=Math.min(mx/w,mx/h);w=Math.round(w*s);h=Math.round(h*s);}
+    var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+    var d=c.toDataURL('image/jpeg',0.62);send({action:'photo',data:d},'الصورة اتبعتت');};
+    img.src=fr.result;};fr.readAsDataURL(f);
+}else if(f.type.indexOf('video/')===0){
+  if(f.size>900000){sent.textContent='الفيديو كبير ('+Math.round(f.size/1024)+'KB). ابعته لينك أو صوّر فيديو أقصر.';return;}
+  var fr2=new FileReader();fr2.onload=function(){send({action:'media',url:fr2.result},'الفيديو اتبعت');};fr2.readAsDataURL(f);
+}else{sent.textContent='نوع الملف مش مدعوم';}
+});
+document.getElementById('playlink').addEventListener('click',function(){var u=document.getElementById('medialink').value.trim();if(!u)return;send({action:'media',url:u},'بيتشغل على التلفزيون');});
+document.getElementById('stopmedia').addEventListener('click',function(){send({action:'stopmedia'},'اتوقف');});
+document.getElementById('news').addEventListener('click',function(){send({action:'news',n:3},'بيقرأ الأخبار');});
+
+/* ---- existing controls ---- */
+document.getElementById('fire').addEventListener('click',function(){var name=document.getElementById('name').value.replace(/^\s+|\s+$/g,'')||'مهند';var message=document.getElementById('message').value;send({action:'show',name:name,message:message,speak:true},'اتبعت — بص على التلفزيون');});
+document.getElementById('hide').addEventListener('click',function(){send({action:'hide'},'الشاشة اتقفلت');});
+document.getElementById('unlock').addEventListener('click',function(){send({action:'unlock',code:'310107',minutes:10},'اتفتح — التلفزيون معاك 10 دقايق');});
+document.getElementById('lock').addEventListener('click',function(){send({action:'lock'},'ألفريد رجع للشاشة');});
+var sb=document.querySelectorAll('[data-script]');for(var i=0;i<sb.length;i++){(function(b){b.addEventListener('click',function(){send({action:'script',name:b.getAttribute('data-script')},'اتشغل: '+b.textContent);});})(sb[i]);}
+setStatus('ing');for(var bi=0;bi<BROKERS.length;bi++){connectOne(BROKERS[bi]);}})();</script></body></html>
