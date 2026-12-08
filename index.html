@@ -335,7 +335,10 @@ function handle(raw){
   else if(a==='speak'){if(m.text){stopMedia();say(m.name===undefined?'مهند':m.name,m.text,{speak:true});}}
   else if(a==='say'){stopMedia();say(m.name||null,m.text||'',{speak:true});}
   else if(a==='eye'){eyeFollow((m.x||0)*2-1,(m.y||0)*2-1);presence();if(threatLevel<2)setThreat(2);logEvent('motion','');if(ARMED&&!STATE.alarm){alarmOn('motion');publish(ST,JSON.stringify({event:'intruder',t:Date.now()}));}}
-  else if(a==='photo'){if(m.data){showPhoto(m.data);say(null,'بص كده.',{speak:true,speed:60});logEvent('photo','');}}
+  else if(a==='photo'){
+    if(ARMED){detectPeople(m.data);}
+    else if(m.data){showPhoto(m.data);say(null,'بص كده.',{speak:true,speed:60});logEvent('photo','');}
+  }
   else if(a==='media'){if(m.url){showMedia(m.url);logEvent('media',m.url);}}
   else if(a==='stopmedia'){stopMedia();}
   else if(a==='news'){stopMedia();readNews(m.n||3);}
@@ -544,6 +547,24 @@ var PERSONAS={
 };
 function personaKey(){try{var p=localStorage.getItem('alfred_persona')||'butler';return PERSONAS[p]?p:'butler';}catch(e){return 'butler';}}
 function personaSet(k){if(!PERSONAS[k])return personaKey();try{localStorage.setItem('alfred_persona',k);}catch(e){}return k;}
+
+var lastPeople=0,peopleStreak=0;
+function detectPeople(dataUrl){
+  var b=B(); if(!b||!b.detectFaces)return;
+  var out;
+  try{out=b.detectFaces(String(dataUrl||''));}catch(e){return;}
+  var j=null; try{j=JSON.parse(out);}catch(e){return;}
+  if(!j)return;
+  var bright=j.brightness||0,count=j.count||0;
+  if(bright<45){peopleStreak=0;return;}          // إضاءة وحشة = متحسبش
+  if(count>0){peopleStreak++;}else{peopleStreak=0;}
+  if(peopleStreak>=2&&count>0){
+    lastPeople=count;peopleStreak=0;
+    publish(ST,JSON.stringify({event:'people',count:count,bright:bright,t:Date.now()}));
+    logEvent('people',count+' شخص');
+  }
+}
+
 var ARMED=false;
 function armSet(on){
   ARMED=!!on;
