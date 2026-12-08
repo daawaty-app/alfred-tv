@@ -44,6 +44,13 @@ body{padding-bottom:92px}
 </div>
 
 <div class="card" data-tab="ctl">
+  <h2>اسأل ألفريد</h2>
+  <textarea id="askbox" rows="2" placeholder="اسأل أي حاجة… ألفريد يرد ويقولها بصوته"></textarea>
+  <div class="row"><button class="btn" id="askbtn">اسأل</button><button class="btn" id="keybtn">مفتاح Gemini</button></div>
+  <div id="answer" class="hint">الرد هيظهر هنا.</div>
+</div>
+
+<div class="card" data-tab="ctl">
   <h2>الأوضاع</h2>
   <div class="row">
     <button class="btn" data-mode="IDLE">عادي</button>
@@ -76,6 +83,7 @@ body{padding-bottom:92px}
 
 <div class="card" data-tab="scn">
   <h2>صوت</h2>
+  <div class="row"><button class="btn" id="voicetest">اختبر صوت ألفريد</button></div>
   <button class="btn" id="mic">🎙 اتكلم وألفريد يرد</button>
   <div class="sent" id="micmsg"></div>
 </div>
@@ -175,6 +183,7 @@ function connectOne(b){
       if(j.log){var box=$('loglist');if(box){box.innerHTML=j.log.slice().reverse().map(function(e){var d=new Date(e.t);return '<div>'+d.toLocaleTimeString('ar-EG')+' — '+e.k+(e.x?' · '+e.x:'')+'</div>';}).join('')||'فاضي';}}
       if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}}
       if(j.st){var sc=$('statechips');if(sc){var st=j.st||{};sc.innerHTML='<span class="chip">شاشة: '+({clock:'ساعة',fire:'نار',aqua:'موج',ticker:'أخبار',standby:'ستاندباي'}[st.disp]||st.disp||'—')+'</span><span class="chip">وضع: '+(st.mode||'—')+'</span><span class="chip">صوت: '+(st.vol||0)+'</span>'+(st.alarm?'<span class="chip" style="border-color:#ff4536;color:#ff4536">إنذار شغال</span>':'');}}
+      if(j.answer){var an=$('answer'); if(an){an.textContent=j.answer; an.style.color='#e8f2ff';}}
       if(j.sched){var sl=$('schedlist');if(sl){sl.innerHTML=j.sched.map(function(x){return '<div>'+x.at+' — '+x.what+'</div>';}).join('')||'مفيش مواعيد';}}
     }catch(e){}
       return;}
@@ -315,6 +324,20 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'),function(b
   b.addEventListener('click',function(){pub({action:'mode',mode:b.getAttribute('data-mode')},'الوضع: '+b.innerText.trim());});
 });
 
+
+try{
+  var askb=$('askbtn'), aski=$('askbox');
+  if(askb)askb.addEventListener('click',function(){
+    var v=(aski.value||'').trim(); if(!v)return;
+    $('answer').textContent='بيسأل…';
+    pub({action:'brain',prompt:v},'السؤال راح للتلفزيون');
+    aski.value='';
+  });
+  if(aski)aski.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();askb.click();}});
+  var kb=$('keybtn'); if(kb)kb.addEventListener('click',function(){pub({action:'setkey'},'هيظهر مربع المفتاح على التلفزيون');});
+}catch(e){}
+
+try{var vt=$('voicetest'); if(vt)vt.addEventListener('click',function(){pub({action:'say',text:'أنا ألفريد. صوتي شغال ومستعد.'},'اختبار الصوت اتبعت');});}catch(e){}
 /* ---- TV list ---- */
 $('tvsel').addEventListener('change',function(){setTV(this.value);});
 $('addtv').addEventListener('click',function(){
