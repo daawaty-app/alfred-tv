@@ -44,6 +44,19 @@ body{padding-bottom:92px}
 </div>
 
 <div class="card" data-tab="ctl">
+  <h2>الأوضاع</h2>
+  <div class="row">
+    <button class="btn" data-mode="IDLE">عادي</button>
+    <button class="btn" data-mode="NIGHT">سهر</button>
+  </div>
+  <div class="row">
+    <button class="btn" data-mode="AWAY">سفر / بره البيت</button>
+    <button class="btn" data-mode="FOCUS">تركيز</button>
+  </div>
+  <div class="hint">سهر بيخفّض الإضاءة، سفر بيخفي الشاشة ويسيب المراقبة شغالة، تركيز بيقفل شريط الأخبار.</div>
+</div>
+
+<div class="card" data-tab="ctl">
   <h2>اكتب أمر</h2>
   <textarea id="cmd" rows="2" placeholder="اكتب أي حاجة… رابط موقع، فيديو يوتيوب، أو كلام عايز ألفريد يقوله"></textarea>
   <button class="btn btn-fire" id="cmdgo">نفّذ</button>
@@ -296,6 +309,11 @@ Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'),functio
 });
 var startTab='ctl';try{startTab=localStorage.getItem('alfred_tab')||'ctl';}catch(e){}
 showTab(startTab);
+
+
+Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'),function(b){
+  b.addEventListener('click',function(){pub({action:'mode',mode:b.getAttribute('data-mode')},'الوضع: '+b.innerText.trim());});
+});
 
 /* ---- TV list ---- */
 $('tvsel').addEventListener('change',function(){setTV(this.value);});
