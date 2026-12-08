@@ -37,6 +37,13 @@ body{padding-bottom:92px}
 <div class="status"><span id="dot" class="dot"></span><span id="statusText">جاري الاتصال…</span></div>
 
 <div class="card" data-tab="set">
+  <h2>شخصية ألفريد</h2>
+  <div class="row"><button class="btn" data-persona="butler">بتلر</button><button class="btn" data-persona="commander">قائد</button></div>
+  <div class="row"><button class="btn" data-persona="horror">رعب</button><button class="btn" data-persona="calm">هادي</button></div>
+  <div id="personastate" class="hint">الشخصية الحالية: بتلر</div>
+</div>
+
+<div class="card" data-tab="set">
   <h2>التلفزيون</h2>
   <select id="tvsel"></select>
   <div class="row"><input id="newtv" placeholder="ID تلفزيون جديد (مثال: salon)"><button class="btn btn-ghost" id="addtv">إضافة</button></div>
@@ -92,6 +99,8 @@ body{padding-bottom:92px}
   <h2>كاميرا</h2>
   <div class="row"><button class="btn" id="camon">تشغيل البث</button><button class="btn btn-ghost" id="camoff">قفل</button></div>
   <button class="btn btn-ghost" id="snap">📸 ابعت صورة من الكاميرا</button>
+  <label class="hint" style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="recmotion" style="width:auto"> سجّل ٦ ثواني فيديو كل ما يحس بحركة</label>
+  <div id="clips" class="hint">مفيش تسجيلات لسه.</div>
   <video id="prev" playsinline muted autoplay></video>
 </div>
 
@@ -110,6 +119,8 @@ body{padding-bottom:92px}
 
 <div class="card" data-tab="mon">
   <h2>مراقبة وإنذار</h2>
+  <div class="row"><button class="btn" id="armbtn">اقفل البيت (مسلّح)</button><button class="btn btn-ghost" id="disarmbtn">إلغاء التسليح</button></div>
+  <div id="armstate" class="hint">البيت مش مسلّح.</div>
   <div class="row"><button class="btn btn-fire" id="alarm">🚨 إنذار</button><button class="btn btn-ghost" id="alarmoff">إيقاف الإنذار</button></div>
   <div class="row"><button class="btn btn-ghost" id="logbtn">📜 السجل</button><button class="btn btn-ghost" id="threatbtn">مستوى التهديد</button></div>
   <div class="hint">الإنذار بيشغّل صوت عالي وشاشة حمرا ويسجّل الحدث.</div>
@@ -117,6 +128,7 @@ body{padding-bottom:92px}
 
 <div class="card" data-tab="mon" id="logcard" style="display:none">
   <h2>سجل الأحداث</h2>
+  <div class="row"><button class="btn btn-ghost" id="logclear">مسح السجل</button></div>
   <div id="loglist" class="hint">—</div>
 </div>
 
@@ -139,6 +151,7 @@ body{padding-bottom:92px}
 
 <div class="card" data-tab="ctl">
   <h2>حاجات سريعة</h2>
+  <div class="row"><button class="btn" id="newsbtn">📰 اقرا أخبار لماح بصوته</button></div>
   <div class="row"><button class="btn btn-ghost" id="news">📰 أخبار لمة</button><button class="btn btn-ghost" id="standby">ستاندباي</button></div>
 </div>
 </div>
@@ -181,8 +194,10 @@ function connectOne(b){
   c.onMessageArrived=function(m){
     if(m.destinationName===ST){try{var j=JSON.parse(m.payloadString);lastSeen=Date.now();setStatus('on','التلفزيون '+TV+' متصل — شغال');
       if(j.log){var box=$('loglist');if(box){box.innerHTML=j.log.slice().reverse().map(function(e){var d=new Date(e.t);return '<div>'+d.toLocaleTimeString('ar-EG')+' — '+e.k+(e.x?' · '+e.x:'')+'</div>';}).join('')||'فاضي';}}
-      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}}
+      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}if(j.event==='intruder'){armState(true);setStatus('off','⚠️ حركة والبيت مسلّح — الإنذار شغال');}}
       if(j.st){var sc=$('statechips');if(sc){var st=j.st||{};sc.innerHTML='<span class="chip">شاشة: '+({clock:'ساعة',fire:'نار',aqua:'موج',ticker:'أخبار',standby:'ستاندباي'}[st.disp]||st.disp||'—')+'</span><span class="chip">وضع: '+(st.mode||'—')+'</span><span class="chip">صوت: '+(st.vol||0)+'</span>'+(st.alarm?'<span class="chip" style="border-color:#ff4536;color:#ff4536">إنذار شغال</span>':'');}}
+      if(typeof j.armed!=='undefined'){armState(!!j.armed);}
+      if(j.persona){var ps2=$('personastate');if(ps2)ps2.textContent='الشخصية الحالية: '+j.persona;}
       if(j.answer){var an=$('answer'); if(an){an.textContent=j.answer; an.style.color='#e8f2ff';}}
       if(j.sched){var sl=$('schedlist');if(sl){sl.innerHTML=j.sched.map(function(x){return '<div>'+x.at+' — '+x.what+'</div>';}).join('')||'مفيش مواعيد';}}
     }catch(e){}
@@ -242,6 +257,7 @@ function camOn(){
           var mx=0.5,my=0.5;
           pub({action:'eye',x:mx,y:my});
           if(Math.abs(avg-prev)>22)pub({action:'script',name:'alert'});
+          if(recOn)startClip();
         }
         prev=avg;}catch(e){}
     },140);
@@ -338,6 +354,50 @@ try{
 }catch(e){}
 
 try{var vt=$('voicetest'); if(vt)vt.addEventListener('click',function(){pub({action:'say',text:'أنا ألفريد. صوتي شغال ومستعد.'},'اختبار الصوت اتبعت');});}catch(e){}
+
+/* ---- personas ---- */
+Array.prototype.forEach.call(document.querySelectorAll('[data-persona]'),function(b){
+  b.addEventListener('click',function(){
+    var n=b.getAttribute('data-persona');
+    pub({action:'persona',name:n},'الشخصية: '+b.innerText.trim());
+    var ps=$('personastate'); if(ps)ps.textContent='الشخصية الحالية: '+b.innerText.trim();
+  });
+});
+/* ---- arm ---- */
+function armState(on){var a=$('armstate');if(a){a.textContent=on?'البيت مسلّح — أي حركة هتشغّل الإنذار.':'البيت مش مسلّح.';a.style.color=on?'#ff4536':'#7f96ad';}}
+try{
+  $('armbtn').addEventListener('click',function(){pub({action:'arm',on:true},'اتسلّح');armState(true);});
+  $('disarmbtn').addEventListener('click',function(){pub({action:'arm',on:false},'اتلغى التسليح');armState(false);});
+  $('newsbtn').addEventListener('click',function(){pub({action:'news',n:3},'بيقرو الأخبار');});
+  $('logclear').addEventListener('click',function(){pub({action:'logclear'},'مسحت السجل');var l=$('loglist');if(l)l.innerHTML='فاضي';});
+}catch(e){}
+
+/* ---- record on motion ---- */
+var recOn=false,mediaRec=null,clips=[];
+try{
+  var rm=$('recmotion');
+  if(rm)rm.addEventListener('change',function(){recOn=rm.checked;try{localStorage.setItem('alfred_recmotion',recOn?'1':'0');}catch(e){}});
+  try{if(localStorage.getItem('alfred_recmotion')==='1'&&rm){rm.checked=true;recOn=true;}}catch(e){}
+}catch(e){}
+function renderClips(){
+  var box=$('clips'); if(!box)return;
+  if(!clips.length){box.innerHTML='مفيش تسجيلات لسه.';return;}
+  box.innerHTML=clips.slice(0,6).map(function(c){
+    var d=new Date(c.t);
+    return '<div style="margin:6px 0"><a href="'+c.url+'" download="alfred-'+c.t+'.webm" style="color:#9fb6cc">تسجيل '+d.toLocaleTimeString('ar-EG')+'</a></div>';
+  }).join('');
+}
+function startClip(){
+  if(!stream||mediaRec)return;
+  try{
+    var mr=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'});
+    var chunks=[];
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+    mr.onstop=function(){try{var b=new Blob(chunks,{type:'video/webm'});clips.unshift({t:Date.now(),url:URL.createObjectURL(b)});renderClips();}catch(e){}mediaRec=null;};
+    mr.start();mediaRec=mr;setTimeout(function(){try{mr.stop();}catch(e){}},6000);
+  }catch(e){mediaRec=null;}
+}
+
 /* ---- TV list ---- */
 $('tvsel').addEventListener('change',function(){setTV(this.value);});
 $('addtv').addEventListener('click',function(){
