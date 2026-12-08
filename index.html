@@ -77,7 +77,7 @@ body.watching #center{opacity:0!important;pointer-events:none}
 body.standby #home{display:flex}
 body.standby #standby{display:none}
 #home .clock{font-family:'Courier New',monospace;font-size:16vmin;font-weight:bold;letter-spacing:.06em;color:#eaf4ff;text-shadow:0 0 4vmin rgba(120,190,255,.35),0 0 1vmin rgba(255,60,30,.25);line-height:1}
-#home .date{margin-top:1.6vmin;font-size:2.6vmin;color:#8fa9c9;letter-spacing:0;direction:rtl;unicode-bidi:plaintext;font-family:'Cairo','Noto Kufi Arabic','Noto Naskh Arabic','Segoe UI',Tahoma,sans-serif;transition:opacity .3s}
+#home .date{margin-top:1.8vmin;font-size:3.1vmin;font-weight:600;color:#cfe0f2;letter-spacing:0;direction:rtl;unicode-bidi:plaintext;font-family:'Cairo','Noto Kufi Arabic','Noto Naskh Arabic','Segoe UI',Tahoma,sans-serif;transition:opacity .3s}
 body.fonts-loading #home .date{opacity:0}
 #home .hud{margin-top:5vmin;display:flex;gap:2.4vmin;align-items:center;flex-wrap:wrap;justify-content:center}
 #home .chip{display:flex;align-items:center;gap:1.1vmin;padding:1.3vmin 2.4vmin;border-radius:1.4vmin;background:rgba(14,16,19,.85);border:1px solid #22262c;font-size:2.1vmin;color:#bcd4ef;font-family:'Courier New',monospace;letter-spacing:.08em}
@@ -376,7 +376,7 @@ function tickClock(){
   var d=new Date();
   var c=$('clock'); if(c) c.textContent=pad2(d.getHours())+':'+pad2(d.getMinutes());
   var hd=$('hdate');
-  if(hd){try{hd.textContent=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}catch(e){hd.textContent=d.toDateString();}}
+  if(hd){try{var _p=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).formatToParts(d);var _m={weekday:'',day:'',month:'',year:''};_p.forEach(function(q){if(_m.hasOwnProperty(q.type))_m[q.type]=q.value;});hd.textContent=(_m.weekday+' '+_m.day+' '+_m.month+' '+_m.year).replace(/\s+/g,' ').trim();}catch(e){hd.textContent=d.toDateString();}}
   if(threatLevel>0&&Date.now()-threatAt>90000){setThreat(Math.max(0,threatLevel-1));}
 }
 function setThreat(n){
