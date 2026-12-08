@@ -23,26 +23,35 @@ label{display:block;font-size:13px;font-weight:600;color:#bcd4ef;margin:14px 0 7
 .hint{font-size:12px;color:#6f8bab;margin-top:6px;line-height:1.6}
 .sent{color:#2ecc71;font-size:12px;margin-top:8px;min-height:16px;text-align:center}
 #prev{width:100%;border-radius:12px;margin-top:10px;background:#000;display:none}
+
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;background:rgba(8,9,11,.97);border-top:1px solid #1d2126;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;background:0;border:0;color:#6f8bab;font-family:inherit;font-size:12px;font-weight:700;padding:8px 2px;border-radius:10px}
+.tabbar button.on{color:#ff4536;background:rgba(255,59,48,.08)}
+body{padding-bottom:92px}
+.card{display:none}
+.card.show{display:block}
+.chip{display:inline-block;border:1px solid #1d2126;border-radius:999px;padding:4px 10px;font-size:12px;color:#9fb6cc}
 </style></head><body><div class="wrap">
 <div class="brand">ALFRED // CONTROL CENTER</div>
 <h1>مركز التحكم</h1>
 <div class="status"><span id="dot" class="dot"></span><span id="statusText">جاري الاتصال…</span></div>
 
-<div class="card">
+<div class="card" data-tab="set">
   <h2>التلفزيون</h2>
   <select id="tvsel"></select>
   <div class="row"><input id="newtv" placeholder="ID تلفزيون جديد (مثال: salon)"><button class="btn btn-ghost" id="addtv">إضافة</button></div>
   <div class="hint">كل تلفزيون بيفتح الصفحة بـ <code>#tv=ID</code>، والريموت بيبعت للـID المختار بس.</div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="ctl">
   <h2>اكتب أمر</h2>
   <textarea id="cmd" rows="2" placeholder="اكتب أي حاجة… رابط موقع، فيديو يوتيوب، أو كلام عايز ألفريد يقوله"></textarea>
   <button class="btn btn-fire" id="cmdgo">نفّذ</button>
+  <div id="statechips" style="margin:10px 0 0;display:flex;gap:6px;flex-wrap:wrap"></div>
   <div class="sent" id="cmdmsg"></div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="scn">
   <h2>سيناريوهات</h2>
   <div class="grid">
     <button class="btn" data-script="boot">تشغيل النظام</button>
@@ -52,41 +61,71 @@ label{display:block;font-size:13px;font-weight:600;color:#bcd4ef;margin:14px 0 7
   </div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="scn">
   <h2>صوت</h2>
   <button class="btn" id="mic">🎙 اتكلم وألفريد يرد</button>
   <div class="sent" id="micmsg"></div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="mon">
   <h2>كاميرا</h2>
   <div class="row"><button class="btn" id="camon">تشغيل البث</button><button class="btn btn-ghost" id="camoff">قفل</button></div>
   <button class="btn btn-ghost" id="snap">📸 ابعت صورة من الكاميرا</button>
   <video id="prev" playsinline muted autoplay></video>
 </div>
 
-<div class="card">
+<div class="card" data-tab="ctl">
   <h2>ميديا</h2>
   <input id="medialink" placeholder="لينك يوتيوب أو mp4/mp3">
   <div class="row"><button class="btn" id="play">تشغيل</button><button class="btn btn-ghost" id="pause">إيقاف مؤقت</button></div>
   <div class="row"><button class="btn btn-ghost" id="volup">🔊 أعلى</button><button class="btn btn-ghost" id="voldown">🔉 أوطى</button><button class="btn btn-ghost" id="stopm">⏹ وقف</button></div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="ctl">
   <h2>نص على الشاشة</h2>
   <input id="live" placeholder="اكتب هنا — بيظهر حرف بحرف">
   <div class="hint">Enter يخلي ألفريد ينطق النص بصوته.</div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="mon">
+  <h2>مراقبة وإنذار</h2>
+  <div class="row"><button class="btn btn-fire" id="alarm">🚨 إنذار</button><button class="btn btn-ghost" id="alarmoff">إيقاف الإنذار</button></div>
+  <div class="row"><button class="btn btn-ghost" id="logbtn">📜 السجل</button><button class="btn btn-ghost" id="threatbtn">مستوى التهديد</button></div>
+  <div class="hint">الإنذار بيشغّل صوت عالي وشاشة حمرا ويسجّل الحدث.</div>
+</div>
+
+<div class="card" data-tab="mon" id="logcard" style="display:none">
+  <h2>سجل الأحداث</h2>
+  <div id="loglist" class="hint">—</div>
+</div>
+
+<div class="card" data-tab="scn">
+  <h2>تايمر على الشاشة</h2>
+  <div class="row"><input id="timersec" placeholder="دقايق" type="number"><button class="btn" id="timerbtn">شغّل</button></div>
+</div>
+
+<div class="card" data-tab="scn">
+  <h2>مواعيد</h2>
+  <div class="row"><input id="schedat" placeholder="07:30" dir="ltr"><button class="btn" id="schedadd">أضف</button></div>
+  <div class="hint">وقت بصيغة 24 ساعة. "صباح الخير" بيقول الترحيب ويقرأ أخبار لمة.</div>
+  <div id="schedlist" class="hint">—</div>
+</div>
+
+<div class="card" data-tab="set">
   <h2>قفل الشاشة</h2>
   <div class="row"><button class="btn btn-ghost" id="unlock">افتح ١٠ دقايق</button><button class="btn btn-ghost" id="lock">اقفل ألفريد</button></div>
 </div>
 
-<div class="card">
+<div class="card" data-tab="ctl">
   <h2>حاجات سريعة</h2>
   <div class="row"><button class="btn btn-ghost" id="news">📰 أخبار لمة</button><button class="btn btn-ghost" id="standby">ستاندباي</button></div>
 </div>
+</div>
+<div class="tabbar">
+  <button data-go="ctl" class="on">تحكم</button>
+  <button data-go="mon">مراقبة</button>
+  <button data-go="scn">سيناريو</button>
+  <button data-go="set">إعدادات</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/paho-mqtt@1.1.0/paho-mqtt-min.js"></script>
 <script>(function(){
@@ -119,7 +158,12 @@ function connectOne(b){
   var c;try{c=new Paho.Client(b.host,b.port,b.path,'alfred-ctl-'+Math.random().toString(16).substr(2,8));}catch(e){setTimeout(function(){connectOne(b);},3000);return;}
   c.onConnectionLost=function(){setStatus('off','مفيش اتصال بالبروكر، بنحاول…');setTimeout(function(){connectOne(b);},3000);};
   c.onMessageArrived=function(m){
-    if(m.destinationName===ST){try{var j=JSON.parse(m.payloadString);lastSeen=Date.now();setStatus('on','التلفزيون '+TV+' متصل — شغال');}catch(e){}
+    if(m.destinationName===ST){try{var j=JSON.parse(m.payloadString);lastSeen=Date.now();setStatus('on','التلفزيون '+TV+' متصل — شغال');
+      if(j.log){var box=$('loglist');if(box){box.innerHTML=j.log.slice().reverse().map(function(e){var d=new Date(e.t);return '<div>'+d.toLocaleTimeString('ar-EG')+' — '+e.k+(e.x?' · '+e.x:'')+'</div>';}).join('')||'فاضي';}}
+      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}}
+      if(j.st){var sc=$('statechips');if(sc){var st=j.st||{};sc.innerHTML='<span class="chip">شاشة: '+({clock:'ساعة',fire:'نار',aqua:'موج',ticker:'أخبار',standby:'ستاندباي'}[st.disp]||st.disp||'—')+'</span><span class="chip">وضع: '+(st.mode||'—')+'</span><span class="chip">صوت: '+(st.vol||0)+'</span>'+(st.alarm?'<span class="chip" style="border-color:#ff4536;color:#ff4536">إنذار شغال</span>':'');}}
+      if(j.sched){var sl=$('schedlist');if(sl){sl.innerHTML=j.sched.map(function(x){return '<div>'+x.at+' — '+x.what+'</div>';}).join('')||'مفيش مواعيد';}}
+    }catch(e){}
       return;}
   };
   c.connect({useSSL:true,timeout:12,keepAliveInterval:40,onSuccess:function(){live.push(c);setStatus('on','متصل');try{c.subscribe(ST,{qos:0});}catch(e){}},onFailure:function(){setStatus('off','فشل الاتصال، بنحاول…');setTimeout(function(){connectOne(b);},3000);}});
@@ -210,6 +254,48 @@ $('unlock').addEventListener('click',function(){pub({action:'unlock',code:'31010
 $('lock').addEventListener('click',function(){pub({action:'lock'},'ألفريد اتقفل');});
 $('news').addEventListener('click',function(){pub({action:'news',n:3},'بيقرأ الأخبار');});
 $('standby').addEventListener('click',function(){pub({action:'hide'},'ستاندباي');});
+
+
+$('alarm').addEventListener('click',function(){pub({action:'alarm',reason:'remote'},'الإنذار شغال');});
+$('alarmoff').addEventListener('click',function(){pub({action:'alarmoff'},'الإنذار اتوقف');});
+$('logbtn').addEventListener('click',function(){
+  showTab('mon');
+  var c=$('logcard'); if(c) c.classList.add('show');
+  pub({action:'logreq'},'بطلب السجل');
+});
+$('threatbtn').addEventListener('click',function(){
+  var lv=prompt('مستوى التهديد 0-4','2'); if(lv!==null)pub({action:'threat',level:parseInt(lv,10)||0},'التهديد اتغير');
+});
+$('timerbtn').addEventListener('click',function(){
+  var m=parseInt($('timersec').value,10)||5;
+  pub({action:'timer',seconds:m*60,label:''},'التايمر شغال');
+});
+
+
+$('schedadd').addEventListener('click',function(){
+  var at=$('schedat').value.trim();if(!/^\d{1,2}:\d{2}$/.test(at)){$('cmdmsg').textContent='اكتب الوقت زي 07:30';return;}
+  if(at.length===4)at='0'+at;
+  pub({action:'schedadd',at:at,what:'morning'},'الموعد اتضاف');
+  $('schedat').value='';
+});
+
+
+function showTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'),function(c){
+    var on=c.getAttribute('data-tab')===t;
+    if(c.id==='logcard'){ if(!on) c.classList.remove('show'); return; }
+    c.classList.toggle('show',on);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'),function(b){
+    b.classList.toggle('on',b.getAttribute('data-go')===t);
+  });
+  try{localStorage.setItem('alfred_tab',t);}catch(e){}
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'),function(b){
+  b.addEventListener('click',function(){showTab(b.getAttribute('data-go'));});
+});
+var startTab='ctl';try{startTab=localStorage.getItem('alfred_tab')||'ctl';}catch(e){}
+showTab(startTab);
 
 /* ---- TV list ---- */
 $('tvsel').addEventListener('change',function(){setTV(this.value);});
