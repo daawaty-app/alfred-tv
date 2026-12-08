@@ -121,6 +121,7 @@ body{padding-bottom:92px}
   <h2>مراقبة وإنذار</h2>
   <div class="row"><button class="btn" id="armbtn">اقفل البيت (مسلّح)</button><button class="btn btn-ghost" id="disarmbtn">إلغاء التسليح</button></div>
   <div id="armstate" class="hint">البيت مش مسلّح.</div>
+  <div id="people" class="hint">كشف الأشخاص هيظهر هنا.</div>
   <div class="row"><button class="btn btn-fire" id="alarm">🚨 إنذار</button><button class="btn btn-ghost" id="alarmoff">إيقاف الإنذار</button></div>
   <div class="row"><button class="btn btn-ghost" id="logbtn">📜 السجل</button><button class="btn btn-ghost" id="threatbtn">مستوى التهديد</button></div>
   <div class="hint">الإنذار بيشغّل صوت عالي وشاشة حمرا ويسجّل الحدث.</div>
@@ -142,6 +143,17 @@ body{padding-bottom:92px}
   <div class="row"><input id="schedat" placeholder="07:30" dir="ltr"><button class="btn" id="schedadd">أضف</button></div>
   <div class="hint">وقت بصيغة 24 ساعة. "صباح الخير" بيقول الترحيب ويقرأ أخبار لمة.</div>
   <div id="schedlist" class="hint">—</div>
+</div>
+
+<div class="card" data-tab="set">
+  <h2>السجل</h2>
+  <div class="row"><button class="btn" id="logdl">نزّل السجل</button><button class="btn btn-ghost" id="logrefresh">تحديث</button></div>
+  <div class="hint">السجل بيتنقل من التلفزيون لما تفتح تاب المراقبة.</div>
+</div>
+
+<div class="card" data-tab="set">
+  <h2>عن التطبيق</h2>
+  <div class="hint">ألفريد TV — ريموت. الإصدار 5.2. الاتصال عبر MQTT على توبيك كل تلفزيون لوحده.</div>
 </div>
 
 <div class="card" data-tab="set">
@@ -194,7 +206,8 @@ function connectOne(b){
   c.onMessageArrived=function(m){
     if(m.destinationName===ST){try{var j=JSON.parse(m.payloadString);lastSeen=Date.now();setStatus('on','التلفزيون '+TV+' متصل — شغال');
       if(j.log){var box=$('loglist');if(box){box.innerHTML=j.log.slice().reverse().map(function(e){var d=new Date(e.t);return '<div>'+d.toLocaleTimeString('ar-EG')+' — '+e.k+(e.x?' · '+e.x:'')+'</div>';}).join('')||'فاضي';}}
-      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}if(j.event==='intruder'){armState(true);setStatus('off','⚠️ حركة والبيت مسلّح — الإنذار شغال');}}
+      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}if(j.event==='people'){var pc=$('people');if(pc){pc.textContent='عدد الأشخاص قدام الكاميرا: '+(j.count||0);pc.style.color='#ff9f0a';}setStatus('on','شايف '+(j.count||0)+' شخص');}
+        if(j.event==='intruder'){armState(true);setStatus('off','⚠️ حركة والبيت مسلّح — الإنذار شغال');sendFrame();}}
       if(j.st){var sc=$('statechips');if(sc){var st=j.st||{};sc.innerHTML='<span class="chip">شاشة: '+({clock:'ساعة',fire:'نار',aqua:'موج',ticker:'أخبار',standby:'ستاندباي'}[st.disp]||st.disp||'—')+'</span><span class="chip">وضع: '+(st.mode||'—')+'</span><span class="chip">صوت: '+(st.vol||0)+'</span>'+(st.alarm?'<span class="chip" style="border-color:#ff4536;color:#ff4536">إنذار شغال</span>':'');}}
       if(typeof j.armed!=='undefined'){armState(!!j.armed);}
       if(j.persona){var ps2=$('personastate');if(ps2)ps2.textContent='الشخصية الحالية: '+j.persona;}
@@ -262,6 +275,15 @@ function camOn(){
         prev=avg;}catch(e){}
     },140);
   }).catch(function(){$('cmdmsg').textContent='مش قادر أفتح الكاميرا';});
+}
+function sendFrame(){
+  try{
+    if(!stream)return;
+    var v=$('prev'),c=document.createElement('canvas');
+    c.width=1024;c.height=Math.round(1024*(v.videoHeight||720)/(v.videoWidth||1280));
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    pub({action:'photo',data:c.toDataURL('image/jpeg',0.6)},'بعتت صورة للتلفزيون');
+  }catch(e){}
 }
 $('camon').addEventListener('click',camOn);
 $('camoff').addEventListener('click',function(){
@@ -364,9 +386,12 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-persona]'),functio
   });
 });
 /* ---- arm ---- */
-function armState(on){var a=$('armstate');if(a){a.textContent=on?'البيت مسلّح — أي حركة هتشغّل الإنذار.':'البيت مش مسلّح.';a.style.color=on?'#ff4536':'#7f96ad';}}
+var frameTimer=null;
+function startFrames(){ if(frameTimer)return; frameTimer=setInterval(function(){ if(stream)sendFrame(); },4000); }
+function stopFrames(){ if(frameTimer){clearInterval(frameTimer);frameTimer=null;} }
+function armState(on){var a=$('armstate'); if(on){startFrames();}else{stopFrames();}if(a){a.textContent=on?'البيت مسلّح — أي حركة هتشغّل الإنذار.':'البيت مش مسلّح.';a.style.color=on?'#ff4536':'#7f96ad';}}
 try{
-  $('armbtn').addEventListener('click',function(){pub({action:'arm',on:true},'اتسلّح');armState(true);});
+  $('armbtn').addEventListener('click',function(){camOn();pub({action:'arm',on:true},'اتسلّح — الكاميرا شغالة');armState(true);});
   $('disarmbtn').addEventListener('click',function(){pub({action:'arm',on:false},'اتلغى التسليح');armState(false);});
   $('newsbtn').addEventListener('click',function(){pub({action:'news',n:3},'بيقرو الأخبار');});
   $('logclear').addEventListener('click',function(){pub({action:'logclear'},'مسحت السجل');var l=$('loglist');if(l)l.innerHTML='فاضي';});
@@ -397,6 +422,20 @@ function startClip(){
     mr.start();mediaRec=mr;setTimeout(function(){try{mr.stop();}catch(e){}},6000);
   }catch(e){mediaRec=null;}
 }
+
+
+try{
+  var ld=$('logdl'); if(ld)ld.addEventListener('click',function(){
+    pub({action:'logreq'},'بجيب السجل');
+    setTimeout(function(){
+      var box=$('loglist'); if(!box)return;
+      var txt=box.innerText||'';
+      var b=new Blob([txt],{type:'text/plain;charset=utf-8'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='alfred-log.txt';a.click();
+    },1500);
+  });
+  var lr=$('logrefresh'); if(lr)lr.addEventListener('click',function(){pub({action:'logreq'},'بيحدّث السجل');});
+}catch(e){}
 
 /* ---- TV list ---- */
 $('tvsel').addEventListener('change',function(){setTV(this.value);});
