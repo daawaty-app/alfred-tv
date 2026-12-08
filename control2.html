@@ -31,6 +31,16 @@ body{padding-bottom:92px}
 .card{display:none}
 .card.show{display:block}
 .chip{display:inline-block;border:1px solid #1d2126;border-radius:999px;padding:4px 10px;font-size:12px;color:#9fb6cc}
+
+.btn{transition:transform .08s ease,background .15s ease,box-shadow .15s ease;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.btn:active{transform:scale(.965);box-shadow:none}
+.card{transition:border-color .2s ease}
+.tabbar button{transition:color .15s,background .15s}
+#livebar{position:sticky;top:0;z-index:45;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 0 10px;background:linear-gradient(#050607 70%,rgba(5,6,7,.75));backdrop-filter:blur(6px);margin-bottom:6px}
+#livebar .chip{display:inline-flex;align-items:center;gap:6px}
+#livebar .chip b{color:#eaf4ff}
+#toast{position:fixed;left:50%;transform:translateX(-50%) translateY(14px);bottom:96px;z-index:80;background:rgba(20,23,28,.96);border:1px solid #2a2f36;color:#e8f2ff;font-size:13px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style></head><body><div class="wrap">
 <div class="brand">ALFRED // CONTROL CENTER</div>
 <h1>مركز التحكم</h1>
@@ -74,7 +84,14 @@ body{padding-bottom:92px}
   <h2>اكتب أمر</h2>
   <textarea id="cmd" rows="2" placeholder="اكتب أي حاجة… رابط موقع، فيديو يوتيوب، أو كلام عايز ألفريد يقوله"></textarea>
   <button class="btn btn-fire" id="cmdgo">نفّذ</button>
-  <div id="statechips" style="margin:10px 0 0;display:flex;gap:6px;flex-wrap:wrap"></div>
+  <div id="livebar">
+  <span class="chip"><span id="lbdot" class="dot"></span><b id="lbtxt">بندور على التلفزيون…</b></span>
+  <span class="chip">وضع: <b id="lbmode">—</b></span>
+  <span class="chip">شاشة: <b id="lbdisp">—</b></span>
+  <span class="chip">صوت: <b id="lbvol">—</b></span>
+  <span class="chip" id="lbpeople" style="display:none">أشخاص: <b>0</b></span>
+  <span class="chip" id="lbalarm" style="display:none;border-color:#ff4536;color:#ff4536">إنذار</span>
+</div>
   <div class="sent" id="cmdmsg"></div>
 </div>
 
@@ -182,7 +199,11 @@ var TOPIC='',ST='',RT='',live=[],lastSeen=0;
 var $=function(id){return document.getElementById(id);};
 var dot=$('dot'),statusText=$('statusText'),sentEl=$('cmdmsg');
 
-function setStatus(cls,txt){dot.className='dot '+cls;statusText.textContent=txt;}
+function setStatus(cls,txt){dot.className='dot '+cls;statusText.textContent=txt;
+  try{var d=$('lbdot'),t=$('lbtxt');if(d)d.className='dot '+cls;if(t)t.textContent=txt;}catch(e){}
+}
+function toast(msg){try{var t=$('toast');if(!t)return;t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('on');},1800);}catch(e){}}
+function buzz(ms){try{if(navigator.vibrate)navigator.vibrate(ms||12);}catch(e){}}
 function topicFor(id){return 'alfred-tv/'+id+'/cmd';}
 function statusFor(id){return 'alfred-tv/'+id+'/status';}
 function rtcFor(id){return 'alfred-tv/'+id+'/rtc';}
@@ -206,9 +227,17 @@ function connectOne(b){
   c.onMessageArrived=function(m){
     if(m.destinationName===ST){try{var j=JSON.parse(m.payloadString);lastSeen=Date.now();setStatus('on','التلفزيون '+TV+' متصل — شغال');
       if(j.log){var box=$('loglist');if(box){box.innerHTML=j.log.slice().reverse().map(function(e){var d=new Date(e.t);return '<div>'+d.toLocaleTimeString('ar-EG')+' — '+e.k+(e.x?' · '+e.x:'')+'</div>';}).join('')||'فاضي';}}
-      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}if(j.event==='people'){var pc=$('people');if(pc){pc.textContent='عدد الأشخاص قدام الكاميرا: '+(j.count||0);pc.style.color='#ff9f0a';}setStatus('on','شايف '+(j.count||0)+' شخص');}
+      if(j.event){$('cmdmsg').textContent='حدث: '+j.event+(j.text?' · '+j.text:'');if(j.event==='motion'){setStatus('on','حركة اتكشفت قدام الشاشة');}if(j.event==='people'){var pc=$('people');if(pc){pc.textContent='عدد الأشخاص قدام الكاميرا: '+(j.count||0);pc.style.color='#ff9f0a';}
+          try{var lb=$('lbpeople');lb.style.display='inline-flex';lb.querySelector('b').textContent=(j.count||0);}catch(e){}
+          setStatus('on','شايف '+(j.count||0)+' شخص');buzz(18);}
         if(j.event==='intruder'){armState(true);setStatus('off','⚠️ حركة والبيت مسلّح — الإنذار شغال');sendFrame();}}
-      if(j.st){var sc=$('statechips');if(sc){var st=j.st||{};sc.innerHTML='<span class="chip">شاشة: '+({clock:'ساعة',fire:'نار',aqua:'موج',ticker:'أخبار',standby:'ستاندباي'}[st.disp]||st.disp||'—')+'</span><span class="chip">وضع: '+(st.mode||'—')+'</span><span class="chip">صوت: '+(st.vol||0)+'</span>'+(st.alarm?'<span class="chip" style="border-color:#ff4536;color:#ff4536">إنذار شغال</span>':'');}}
+      if(j.st){var st=j.st||{};
+        try{
+          $('lbdisp').textContent=({clock:'ساعة',fire:'نار',aqua:'موج',ticker:'أخبار',standby:'ستاندباي'}[st.disp]||st.disp||'—');
+          $('lbmode').textContent=st.mode||'—';
+          $('lbvol').textContent=(st.vol||0);
+          $('lbalarm').style.display=st.alarm?'inline-flex':'none';
+        }catch(e){}}
       if(typeof j.armed!=='undefined'){armState(!!j.armed);}
       if(j.persona){var ps2=$('personastate');if(ps2)ps2.textContent='الشخصية الحالية: '+j.persona;}
       if(j.answer){var an=$('answer'); if(an){an.textContent=j.answer; an.style.color='#e8f2ff';}}
@@ -222,7 +251,7 @@ function pub(obj,note){
   if(!live.length){sentEl.textContent='لسه مفيش اتصال، استنى ثانية';return false;}
   var p=JSON.stringify(obj),n=0;
   for(var i=0;i<live.length;i++){try{var m=new Paho.Message(p);m.destinationName=TOPIC;m.qos=0;live[i].send(m);n++;}catch(e){}}
-  if(note){sentEl.textContent=n?'✓ '+note:'فشل الإرسال';if(n)setTimeout(function(){sentEl.textContent='';},2500);}
+  if(note){sentEl.textContent=n?'✓ '+note:'فشل الإرسال';if(n){toast(note);buzz(10);}else{buzz([25,40,25]);}if(n)setTimeout(function(){sentEl.textContent='';},2500);}
   return n>0;
 }
 function looksUrl(t){return /^(https?:\/\/|www\.)\S+$/i.test(t)||/^[\w-]+\.(com|net|org|io|me|tv|app|dev|co|info|news)(\/\S*)?$/i.test(t);}
@@ -352,7 +381,7 @@ function showTab(t){
   try{localStorage.setItem('alfred_tab',t);}catch(e){}
 }
 Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'),function(b){
-  b.addEventListener('click',function(){showTab(b.getAttribute('data-go'));});
+  b.addEventListener('click',function(){showTab(b.getAttribute('data-go'));buzz(8);});
 });
 var startTab='ctl';try{startTab=localStorage.getItem('alfred_tab')||'ctl';}catch(e){}
 showTab(startTab);
@@ -450,4 +479,5 @@ $('addtv').addEventListener('click',function(){
 loadTVs();setTV(TV);
 for(var bi=0;bi<BROKERS.length;bi++)connectOne(BROKERS[bi]);
 setInterval(function(){if(lastSeen&&Date.now()-lastSeen>40000){setStatus('off','التلفزيون مش بيرد — اتأكد إنه فاتح ألفريد');}},5000);
-})();</script></body></html>
+})();</script><div id="toast"></div>
+</body></html>
