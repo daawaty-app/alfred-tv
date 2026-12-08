@@ -45,6 +45,15 @@ body{padding-bottom:92px}
 <div class="brand">ALFRED // CONTROL CENTER</div>
 <h1>مركز التحكم</h1>
 <div class="status"><span id="dot" class="dot"></span><span id="statusText">جاري الاتصال…</span></div>
+<div id="livebar">
+  <span class="chip"><span id="lbdot" class="dot"></span><b id="lbtxt">بندور على التلفزيون…</b></span>
+  <span class="chip">وضع: <b id="lbmode">—</b></span>
+  <span class="chip">شاشة: <b id="lbdisp">—</b></span>
+  <span class="chip">صوت: <b id="lbvol">—</b></span>
+  <span class="chip" id="lbpeople" style="display:none">أشخاص: <b>0</b></span>
+  <span class="chip" id="lbalarm" style="display:none;border-color:#ff4536;color:#ff4536">إنذار</span>
+</div>
+
 
 <div class="card" data-tab="set">
   <h2>شخصية ألفريد</h2>
@@ -84,14 +93,6 @@ body{padding-bottom:92px}
   <h2>اكتب أمر</h2>
   <textarea id="cmd" rows="2" placeholder="اكتب أي حاجة… رابط موقع، فيديو يوتيوب، أو كلام عايز ألفريد يقوله"></textarea>
   <button class="btn btn-fire" id="cmdgo">نفّذ</button>
-  <div id="livebar">
-  <span class="chip"><span id="lbdot" class="dot"></span><b id="lbtxt">بندور على التلفزيون…</b></span>
-  <span class="chip">وضع: <b id="lbmode">—</b></span>
-  <span class="chip">شاشة: <b id="lbdisp">—</b></span>
-  <span class="chip">صوت: <b id="lbvol">—</b></span>
-  <span class="chip" id="lbpeople" style="display:none">أشخاص: <b>0</b></span>
-  <span class="chip" id="lbalarm" style="display:none;border-color:#ff4536;color:#ff4536">إنذار</span>
-</div>
   <div class="sent" id="cmdmsg"></div>
 </div>
 
