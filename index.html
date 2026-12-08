@@ -343,6 +343,9 @@ function handle(raw){
   else if(a==='threat'){setThreat(m.level||0);}
   else if(a==='display'){setDisplay(m.mode,m);}
   else if(a==='routine'){runRoutine(m.name);}
+  else if(a==='brain'){brainAsk(m.prompt);}
+  else if(a==='setkey'){showKeyPrompt();}
+  else if(a==='ttsstate'){var b2=B();publish(ST,JSON.stringify({tts:(b2&&b2.ttsState)?b2.ttsState():'nobridge'}));}
   else if(a==='mode'){setMode(m.mode||'IDLE');logEvent('mode',STATE.mode);publish(ST,JSON.stringify({mode:STATE.mode}));}
   else if(a==='sched'){publish(ST,JSON.stringify({sched:loadSched()}));}
   else if(a==='schedadd'){addSched(m.at,m.what,m.days);publish(ST,JSON.stringify({sched:loadSched()}));}
@@ -519,6 +522,59 @@ function addSched(at,what,days){
   var list=loadSched();
   list.push({at:String(at||'07:00'),what:String(what||'morning'),days:days||[]});
   saveSched(list);return list;
+}
+
+
+var GKEY='alfred_gemini_key', GMODEL='alfred_gemini_model';
+function gkey(){try{return localStorage.getItem(GKEY)||'';}catch(e){return '';}}
+function gmodel(){try{return localStorage.getItem(GMODEL)||'';}catch(e){return '';}}
+function showKeyPrompt(){
+  if(document.getElementById('keybox'))return;
+  var d=document.createElement('div'); d.id='keybox';
+  d.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(3,3,4,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vmin;direction:rtl;font-family:Cairo,sans-serif';
+  d.innerHTML='<div style="color:#ff4536;font-size:2.6vmin;letter-spacing:.2em">GEMINI KEY</div><div style="color:#9fb6cc;font-size:2vmin">اكتب مفتاح Gemini مرة واحدة. بيتخزن على التلفزيون بس.</div><input id="keyin" type="text" style="width:62vw;padding:2vmin;font-size:2.2vmin;background:#0b0d10;border:1px solid #2a2f36;border-radius:1.2vmin;color:#eaf4ff;direction:ltr" autocomplete="off" spellcheck="false"><div style="display:flex;gap:2vmin"><button id="keysave" style="padding:1.8vmin 3vmin;font-size:2vmin;border-radius:1.2vmin;border:0;background:#ff3b30;color:#fff;font-family:inherit">حفظ</button><button id="keycancel" style="padding:1.8vmin 3vmin;font-size:2vmin;border-radius:1.2vmin;border:1px solid #2a2f36;background:#14171b;color:#9fb6cc;font-family:inherit">إلغاء</button></div>';
+  document.body.appendChild(d);
+  var inp=document.getElementById('keyin');
+  setTimeout(function(){try{inp.focus();}catch(e){}},300);
+  document.getElementById('keysave').onclick=function(){
+    var v=(inp.value||'').trim(); if(!v)return;
+    try{localStorage.setItem(GKEY,v);}catch(e){}
+    d.remove(); say('مهند','تم. المفتاح اتخزن على الجهاز.',{speak:true});
+  };
+  document.getElementById('keycancel').onclick=function(){d.remove();};
+}
+function pickModel(key,cb){
+  if(gmodel()){cb(gmodel());return;}
+  fetch('https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(key)).then(function(r){return r.json();}).then(function(j){
+    var list=(j&&j.models)||[], best='';
+    for(var i=0;i<list.length;i++){var m=list[i]; var ms=m.supportedGenerationMethods||[];
+      if(ms.indexOf('generateContent')>=0 && /flash/i.test(m.name) && !/image|tts|audio|live/i.test(m.name)){best=m.name.replace(/^models\//,'');break;}}
+    if(!best){for(var k=0;k<list.length;k++){var mm=list[k]; if((mm.supportedGenerationMethods||[]).indexOf('generateContent')>=0){best=mm.name.replace(/^models\//,'');break;}}}
+    if(best){try{localStorage.setItem(GMODEL,best);}catch(e){} cb(best);} else cb('');
+  }).catch(function(){cb('');});
+}
+function brainAsk(prompt){
+  prompt=String(prompt||'').trim(); if(!prompt)return;
+  var key=gkey();
+  if(!key){say('مهند','محتاج مفتاح Gemini الأول. افتح الإعدادات على التلفزيون.',{speak:true});showKeyPrompt();return;}
+  say('ألفريد','لحظة…',{speak:false,speed:8});
+  pickModel(key,function(model){
+    if(!model){say('ألفريد','مش عارف أوصل للموديل. جرب تاني.',{speak:true});return;}
+    var body={contents:[{role:'user',parts:[{text:prompt}]}],
+      systemInstruction:{parts:[{text:'انت ألفريد، مساعد ذكي على تلفزيون مهند. رد بالمصري، قصير وواضح، من غير مقدمات ولا مقدمات ترحيب. لو السؤال محتاج خطوات، اكتبها نقاط قصيرة.'}]},
+      generationConfig:{temperature:0.7,maxOutputTokens:400}};
+    fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json();})
+      .then(function(j){
+        var t='';
+        try{t=j.candidates[0].content.parts.map(function(p){return p.text||'';}).join(' ');}catch(e){}
+        if(!t){var err=(j&&j.error&&j.error.message)||'مفيش رد';say('ألفريد','حصلت مشكلة: '+err.slice(0,120),{speak:true});return;}
+        say('ألفريد',t.trim(),{speak:true,speed:26});
+        publish(ST,JSON.stringify({answer:t.trim().slice(0,900),q:prompt.slice(0,200)}));
+        logEvent('brain',prompt.slice(0,60));
+      })
+      .catch(function(){say('ألفريد','النت قطع. جرب تاني.',{speak:true});});
+  });
 }
 
 function hb(){try{publish(ST,JSON.stringify({online:true,id:TV,v:'4.2',t:Date.now(),st:STATE}));}catch(e){}}
