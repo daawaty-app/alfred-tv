@@ -120,8 +120,7 @@ body.alarm::after{content:"";position:fixed;inset:0;z-index:15;pointer-events:no
 #voicehud.on{display:block}
 #voicehud b{color:#ff4536}
 body.ticker #ticker{display:block}
-#ticker div{white-space:nowrap;font-size:2.6vmin;color:#ffd9a0;font-weight:700;animation:scrollTicker 40s linear infinite;padding-right:100vw}
-@keyframes scrollTicker{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+#ticker div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:2.3vmin;color:#ffd9a0;font-weight:700;padding:0 3vmin;opacity:1;transition:opacity .22s ease}
 #welcome{position:fixed;inset:0;z-index:24;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(4,5,7,.92);text-align:center}
 #welcome.on{display:flex}
 #welcome .w1{font-size:9vmin;font-weight:800;color:#eaf4ff;text-shadow:0 0 4vmin rgba(120,190,255,.5)}
@@ -498,19 +497,33 @@ function setDisplay(mode,payload){STATE.disp=String(mode||'standby');
   if(mode==='ticker')loadTicker(payload&&payload.n||5);
   if(mode==='clock'){document.body.className=b.replace(/\s*standby/g,'')+' standby';}
 }
+var tickerItems=[],tickerIdx=0,tickerTimer=null;
+function setTickerText(t){
+  var el=$('tickertext'); if(!el)return;
+  el.style.opacity=0;
+  later(function(){el.textContent=t;el.style.opacity=1;},200);
+}
+function startTickerRotate(){
+  if(tickerTimer)return;
+  tickerTimer=setInterval(function(){
+    if(tickerItems.length<2)return;
+    tickerIdx=(tickerIdx+1)%tickerItems.length;
+    setTickerText('لماح · '+tickerItems[tickerIdx]);
+  },6500);
+}
 function loadTicker(n){
+  n=n||6;
   var xml='';try{xml=httpGet('https://lammah-news.vercel.app/rss.xml');}catch(e){}
-  var out='ألفريد · لا توجد أخبار الآن';
   if(xml&&xml.indexOf('<item>')>=0){
     var items=xml.split('<item>').slice(1),t=[];
     for(var i=0;i<items.length&&t.length<n;i++){
       var x=(items[i].match(/<title>([\s\S]*?)<\/title>/)||[])[1]||'';
-      x=x.replace(/<!\[CDATA\[|\]\]>/g,'').replace(/&amp;/g,'&').trim();
+      x=x.replace(/<!\[CDATA\[|\]\]>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
       if(x)t.push(x);
     }
-    if(t.length)out='لماح · '+t.join('   ·   ');
+    if(t.length){tickerItems=t;tickerIdx=0;setTickerText('لماح · '+t[0]);startTickerRotate();return;}
   }
-  var el=$('tickertext');if(el)el.textContent=out;
+  setTickerText('ألفريد · جاهز');
 }
 function welcome(name){
   var w=$('welcome');if(!w)return;
